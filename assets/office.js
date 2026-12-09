@@ -969,7 +969,7 @@ function buildSign() {
   // the Energy Tracks logo on the marble wall, built up in layers so it stands off the stone like cut metal
   new THREE.TextureLoader().load("assets/logo-silver.png", (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const w = 4.4, h = w * 410 / 1213, x = EXEC.x, y = 2.85, z0 = ROOM.back + .14;
+    const w = 4.4, h = w * 410 / 1213, x = EXEC.x, y = 2.32, z0 = ROOM.back + .14;
     put(scene, new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: .45, depthWrite: false })), x + .05, y - .07, z0);
     const side = new THREE.MeshStandardMaterial({ map: tex, color: 0x6E6A66, transparent: true, alphaTest: .4, metalness: .7, roughness: .45 });
     for (let i = 1; i <= 9; i++) put(scene, new THREE.Mesh(new THREE.PlaneGeometry(w, h), side), x, y, z0 + i * .006);
@@ -1058,7 +1058,7 @@ function buildExec() {
   const boss = person(LOOKS.boss); put(ex, boss.root, EXEC.x, 0, EXEC.z - .88);
   st.boss = boss;
   for (const dx of [-.8, .8]) put(ex, lounger(M.cognac), EXEC.x + dx, 0, EXEC.z + 1.7, Math.PI + (dx < 0 ? -.2 : .2));
-  put(ex, pendant(true, M.brass), EXEC.x, 2.55, EXEC.z);
+  put(ex, pendant(true, M.brass), EXEC.x, 3.2, EXEC.z);
 
   // the portfolio screen on the back wall faces the room; a credenza below it
   const P = portfolioCanvas(); st.screen = P;
@@ -1398,10 +1398,11 @@ function makeShots() {
   SH.audit = deskShot(DESKS.audit, 1);
   SH.reporting = deskShot(DESKS.reporting, 1);
   // the executive: seen from the front-left and a little above, so his monitors do not hide him
-  SH.exec = at(EXEC.x - .4, EXEC.z + 2.25, EXEC.x, 1.12, EXEC.z - .88, 2.65, .28, freeSide("#control .card"));
+  SH.exec = at(EXEC.x - .4, EXEC.z + 2.25, EXEC.x, ph ? 1.12 : 1.62, EXEC.z - .88, 2.65, ph ? .28 : 0, freeSide("#control .card"));
   SH.day = at(EXEC.x + 1.4, ROOM.front - 1.4, -6.5, 1.05, -2.0, 1.8, .26);
-  SH.close = at(EXEC.x, EXEC.z + 2.6, EXEC.x, .74, EXEC.z - .88, 2.0, .12);   // the executive at work, in the middle of the screen
+  SH.close = at(EXEC.x, EXEC.z + 2.6, EXEC.x, ph ? .74 : 1.08, EXEC.z - .88, 2.0, ph ? .12 : 0);   // the executive at work, in the middle of the screen
   // into my curved monitor (a link out of the site): over my shoulder, then right up to the glass
+  SH.card = at(EXEC.x - 1.55, EXEC.z - .1, EXEC.x - .05, .98, EXEC.z - .8, 1.38);   // the portfolio thumbnail: me at work
   SH.dive1 = at(EXEC.x + .42, EXEC.z - 1.5, EXEC.x, 1.05, EXEC.z + .03, 1.52);
   SH.dive2 = at(EXEC.x, EXEC.z - .36, EXEC.x, 1.055, EXEC.z + .03, 1.06);
 }
@@ -1515,8 +1516,8 @@ function loop() {
   if (focusId) { const A = st.agents[focusId]; if (A) A.ring.material.opacity = .75 + Math.sin(t * 3) * .25; }
   updateSecretary(dt, t);
   if (st.screen && (st.screen.last == null || t - st.screen.last > .1)) { drawPortfolio(st.screen, st.S, t); st.screen.last = t; }
-  renderer.render(scene, camera);
-  labelRenderer.render(scene, camera);
+  renderer.render(scene, renderCam || camera);
+  if (!renderCam) labelRenderer.render(scene, camera);
 }
 function pick(ev) {
   const r = renderer.domElement.getBoundingClientRect();
@@ -1532,7 +1533,7 @@ async function init(el, callbacks) {
   container = el; cb = callbacks || {};
   const small = Math.min(innerWidth, innerHeight) < 600;
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.25 : 1.5));   // phones: fewer pixels, smoother scrolling
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = reduce ? .92 : .35;
@@ -1578,5 +1579,8 @@ function setActive(on) { active = on; if (on && built) { clock.getDelta(); frame
 
 function snap() { if (!SH.hero) return; aim(); cam.pos.copy(want.pos); cam.tgt.copy(want.tgt); cam.lift = want.lift; cam.side = want.side; }
 function rate(r) { camRate = r || 2.6; }
-window.Office = { init, blend, focus, setActive, snap, rate, team: TEAM };
+function look(px, pz, tx, ty, tz, py) { SH.card = at(EXEC.x + px, EXEC.z + pz, EXEC.x + tx, ty, EXEC.z + tz, py); blend("card", "card", 0); snap(); }   // framing helper for the thumbnail
+let renderCam = null;   // local thumbnail helper only (not in the published copy)
+function dbg() { return { THREE, scene, camera, renderer, ROOM, setCam: (c) => { renderCam = c; } }; }
+window.Office = { dbg, init, blend, focus, setActive, snap, rate, look, team: TEAM };
 window.dispatchEvent(new Event("office-ready"));

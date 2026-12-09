@@ -215,7 +215,9 @@
     const read = $$(".panel").some((p) => { const r = p.getBoundingClientRect(); return r.top < innerHeight * .55 && r.bottom > innerHeight * .45; });
     veil.style.opacity = read ? 1 : 0;
   }
-  addEventListener("scroll", onScroll, { passive: true });
+  // one update per frame: phones fire scroll far more often than they paint
+  let scrollQueued = false;
+  addEventListener("scroll", () => { if (scrollQueued) return; scrollQueued = true; requestAnimationFrame(() => { scrollQueued = false; onScroll(); }); }, { passive: true });
   addEventListener("resize", () => { measure(); onScroll(); });
 
   /* ---------------- the title writes in once, letter by letter */
@@ -283,5 +285,11 @@
   addEventListener("load", () => { fitCards(); measure(); onScroll(); startOffice(); diveBack(); });
   document.fonts && document.fonts.ready.then(() => { measure(); onScroll(); });
   document.addEventListener("visibilitychange", () => window.Office && window.Office.setActive(!document.hidden));
+  /* ---------------- phones: each reading card fades in, a little slower, once its section arrives */
+  if ((matchMedia("(pointer: coarse)").matches || innerWidth <= 760) && "IntersectionObserver" in window) {
+    document.documentElement.classList.add("touch");
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("seen", e.isIntersecting)), { threshold: .3 });
+    for (const el of $$(".panel")) io.observe(el);
+  }
   measure(); onScroll();
 })();

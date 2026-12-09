@@ -355,3 +355,14 @@ html.stepping { scroll-behavior: auto; }
 @media (max-width: 760px) { .panel { padding-top: 40px; } }
 .close > * { transition: opacity .6s ease, transform .6s ease; }
 body.diving .close > * { opacity: 0; transform: translateY(10px); pointer-events: none; }
+
+/* round 8: phones. The blur behind the cards and the animated height of the team list made the text
+   stutter while scrolling: cards are solid instead, and the text fades in a little slower */
+@media (pointer: coarse), (max-width: 760px) {
+  .card, .team-card, .hero-facts { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(var(--ink-rgb), .93); }
+  .agent-body { transition: none; }
+  .agent-inner { transform: none; transition: opacity .9s ease; }
+  .agent.open .agent-inner { transition-delay: .25s; }
+  .touch .panel .card { opacity: 0; transform: translateY(18px); transition: opacity 1s ease, transform 1.15s var(--ease); will-change: opacity, transform; }
+  .touch .panel.seen .card { opacity: 1; transform: none; }
+}
