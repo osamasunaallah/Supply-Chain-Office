@@ -366,3 +366,31 @@ body.diving .close > * { opacity: 0; transform: translateY(10px); pointer-events
   .touch .panel .card { opacity: 0; transform: translateY(18px); transition: opacity 1s ease, transform 1.15s var(--ease); will-change: opacity, transform; }
   .touch .panel.seen .card { opacity: 1; transform: none; }
 }
+
+/* round 10: phones. Smaller cards that sit low, so the room and the colleagues stay in view,
+   and the team list switches at once (no delayed fade, no animated wire diagram) */
+@media (max-width: 760px) {
+  .veil { filter: opacity(.4); }
+  .panel, .panel.right { padding: 0 10px 12px; }
+  .card { padding: 16px 16px 14px; border-radius: 16px; font-size: 14px; line-height: 1.42; }
+  .card h2 { font-size: 23px; margin-bottom: 8px; }
+  .card > p, .card .lede { margin: 0 0 10px; font-size: 14px; }
+  .card > .after { display: none; }
+  .flow { gap: 8px; padding-left: 26px; }
+  .flow::after { display: none; }
+  .flow li::before { left: -23px; top: 5px; width: 9px; height: 9px; }
+  .flow::before { left: 6px; }
+  .flow b { font-size: 15px; }
+  .flow span { font-size: 13.5px; }
+  .rules { gap: 6px; }
+  .rules li { font-size: 13.5px; }
+  .team-pin { padding: 0 10px 12px; }
+  .team-card { padding: 12px 14px 4px; border-radius: 16px; max-height: 46svh; }
+  .team-card h2 { font-size: 21px; margin-bottom: 2px; }
+  .agent-lede, .links { display: none; }
+  .agent-head { min-height: 34px; padding: 3px 0; }
+  .agent-head .name, .agent.open .name { font-size: 16px; }
+  .agent-head .code { font-size: 13px; }
+  .does { font-size: 13.5px; margin: 0 0 6px; }
+  .agent-inner, .agent.open .agent-inner { transition: opacity .2s ease; transition-delay: 0s; }
+}
