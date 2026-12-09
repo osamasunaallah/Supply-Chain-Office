@@ -425,10 +425,9 @@ for (const k in LOOKS) LOOKS[k].id = k;
    Rocketbox avatars (Microsoft, MIT licence): rigged, textured office people. They are posed and animated
    here by aiming their bones: seated at the desk and typing, breathing, turning the head, walking, standing. */
 const CAST = {
-  // the secretary and the auditor carry the faces Osama chose (head textures made from his reference photos)
-  // the secretary is his own full model (made from his photo with Hunyuan3D, rigged and animated with Mixamo)
+    // the secretary is his own full model (made from his photo with Hunyuan3D, rigged and animated with Mixamo)
   email: { mix: "SEC", file: "sec", v: 3 }, procurement: { dir: "BM06", code: "m025" },
-  invoices: { dir: "BM03", code: "m020" }, audit: { dir: "BM04", code: "m015", head: "aud", curls: { col: 0x140F0C, big: true }, glasses: true },
+  invoices: { dir: "BM03", code: "m020" }, audit: { dir: "BM02", code: "m008" },
   reporting: { dir: "BM01", code: "m005" }, boss: { mix: "BOSS", file: "boss", v: 1 },
 };
 const AV = {};
@@ -965,15 +964,34 @@ function buildRoom() {
   put(scene, new THREE.Mesh(new THREE.PlaneGeometry(sideLen, ROOM.h), M.glass), ROOM.x1, ROOM.h / 2, sideZ, -Math.PI / 2);
 }
 
+/* cut-metal lettering standing off a wall: a soft shadow on the wall, a few solid side layers and a polished face.
+   The layers are solid, not see-through, with smooth alpha-to-coverage edges, so they never swap draw order
+   (the old flicker) and their outline does not shimmer as the camera moves */
+function softShadowTex(img, blur) {
+  const W = img.width, H = img.height, pad = blur * 3;
+  const c = document.createElement("canvas"); c.width = W + pad * 2; c.height = H + pad * 2;
+  const ctx = c.getContext("2d");
+  ctx.filter = `blur(${blur}px)`; ctx.drawImage(img, pad, pad); ctx.filter = "none";
+  ctx.globalCompositeOperation = "source-in"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height);
+  return { t: new THREE.CanvasTexture(c), sx: c.width / W, sy: c.height / H };
+}
+function metalLetters(parent, tex, w, h, x, y, z0, o = {}) {
+  const { depth = .05, layers = 6, side = 0x55524E, face = 0xFFFFFF, metal = .8, rough = .3, env = 1.4, shadow = .32, drop = [.02, -.035], blur = 10 } = o;
+  const s = softShadowTex(tex.image, blur);
+  const sh = put(parent, new THREE.Mesh(new THREE.PlaneGeometry(w * s.sx, h * s.sy), new THREE.MeshBasicMaterial({ map: s.t, transparent: true, opacity: shadow,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), x + drop[0], y + drop[1], z0 + .002);
+  sh.renderOrder = 1;
+  const geo = new THREE.PlaneGeometry(w, h);
+  const sideM = new THREE.MeshStandardMaterial({ map: tex, color: side, alphaTest: .5, alphaToCoverage: true, metalness: metal, roughness: Math.min(1, rough + .2) });
+  for (let k = 1; k <= layers; k++) put(parent, new THREE.Mesh(geo, sideM), x, y, z0 + depth * k / (layers + 1));
+  put(parent, new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, color: face, alphaTest: .5, alphaToCoverage: true, metalness: metal, roughness: rough, envMapIntensity: env })), x, y, z0 + depth);
+}
 function buildSign() {
   // the Energy Tracks logo on the marble wall, built up in layers so it stands off the stone like cut metal
   new THREE.TextureLoader().load("assets/logo-silver.png", (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const w = 4.4, h = w * 410 / 1213, x = EXEC.x, y = 2.32, z0 = ROOM.back + .14;
-    put(scene, new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: .45, depthWrite: false })), x + .05, y - .07, z0);
-    const side = new THREE.MeshStandardMaterial({ map: tex, color: 0x6E6A66, transparent: true, alphaTest: .4, metalness: .7, roughness: .45 });
-    for (let i = 1; i <= 9; i++) put(scene, new THREE.Mesh(new THREE.PlaneGeometry(w, h), side), x, y, z0 + i * .006);
-    put(scene, new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: .4, metalness: .65, roughness: .26, envMapIntensity: 1.6 })), x, y, z0 + .062);
+    const w = 4.4, h = w * 410 / 1213;
+    metalLetters(scene, tex, w, h, EXEC.x, 2.32, ROOM.back + .12, { depth: .07, layers: 8, side: 0x8C8781, metal: .9, rough: .22, env: 2.6, shadow: .45, drop: [.035, -.055], blur: 8 });
   });
 }
 
@@ -1346,12 +1364,9 @@ function buildShell() {
   const signTex = canvasTex(2048, 352, drawSign);
   signTex.wrapS = signTex.wrapT = THREE.ClampToEdgeWrapping; signTex.anisotropy = 8;
   // draw again once the page's serif has loaded, so the sign is never set in the fallback face
-  document.fonts && document.fonts.load("500 220px 'EB Garamond'").then(() => { const c = signTex.image; drawSign(c.getContext("2d"), c.width, c.height); signTex.needsUpdate = true; }).catch(() => {});
-  const plane = () => new THREE.PlaneGeometry(signW, signH);
-  put(shell, new THREE.Mesh(plane(), new THREE.MeshBasicMaterial({ map: signTex, color: 0x000000, transparent: true, opacity: .4, depthWrite: false })), sx + .03, signY - .05, z0);
-  const side = new THREE.MeshStandardMaterial({ map: signTex, color: 0x2E2216, transparent: true, alphaTest: .4, metalness: .7, roughness: .5 });
-  for (let k = 1; k <= 16; k++) put(shell, new THREE.Mesh(plane(), side), sx, signY, z0 + k * .0036);
-  put(shell, new THREE.Mesh(plane(), new THREE.MeshStandardMaterial({ map: signTex, color: 0xA77A3A, transparent: true, alphaTest: .4, metalness: .85, roughness: .3, envMapIntensity: 1.5 })), sx, signY, z0 + .062);
+  if (document.fonts) document.fonts.load("500 220px 'EB Garamond'").then(() => { const c = signTex.image; drawSign(c.getContext("2d"), c.width, c.height); signTex.needsUpdate = true; }).catch(() => {});
+  const buildLetters = () => metalLetters(shell, signTex, signW, signH, sx, signY, z0, { depth: .06, side: 0x3A2A18, face: 0xB98A45, metal: .85, rough: .3, env: 1.5, shadow: .3, drop: [.02, -.04], blur: 12 });
+  if (document.fonts) document.fonts.load("500 220px 'EB Garamond'").then(buildLetters, buildLetters); else buildLetters();
   // (the plate beside the door is gone: the sign above the door carries the name)
   // lobby: stone floor, its own walls and ceiling, a warm wash on the door
   put(shell, box(W, .1, 9, M.marbleLight), 0, -.05, fz + 4.6);
